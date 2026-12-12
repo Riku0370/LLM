@@ -25,9 +25,9 @@ MODEL_NAME = "model_v2.pt"
 
 # データセット設定
 DATASET_NAME = "roneneldan/TinyStories"
-TRAIN_SIZE = 100
-VAL_SIZE = 20
-TEST_SIZE = 20
+TRAIN_SIZE = 5000
+VAL_SIZE = 1000
+TEST_SIZE = 1000
 SPLIT_SEED = 42
 
 PROJECT_DIR = Path(__file__).resolve().parent
