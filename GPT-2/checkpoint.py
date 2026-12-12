@@ -1,0 +1,41 @@
+"""学習したモデルの重みと設定を保存・読み込みする。"""
+
+import os
+import tempfile
+from pathlib import Path
+
+import torch
+
+from config import GPTConfig
+from transformer import transformer
+
+
+def save_model(model, config, path, steps, loss, seq_length=None, metrics_file=None, val_metrics_file=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint = {
+        "config": vars(config),
+        "model_state_dict": {
+            name: tensor.detach().cpu() for name, tensor in model.state_dict().items()
+        },
+        "steps": steps,
+        "loss": loss,
+    }
+    if seq_length is not None:
+        checkpoint["seq_length"] = seq_length
+    if metrics_file is not None:
+        checkpoint["metrics_file"] = metrics_file.name
+    if val_metrics_file is not None:
+        checkpoint["val_metrics_file"] = val_metrics_file.name
+    with tempfile.TemporaryDirectory(dir=path.parent) as temporary_dir:
+        temporary_path = Path(temporary_dir) / path.name
+        torch.save(checkpoint, temporary_path)
+        temporary_path.chmod(0o600)
+        os.link(temporary_path, path)
+
+
+def load_model(path):
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    config = GPTConfig(**checkpoint["config"])
+    model = transformer(config)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    return model
