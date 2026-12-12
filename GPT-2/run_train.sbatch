@@ -44,7 +44,8 @@ echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 echo "CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-unset}"
 if command -v nvidia-smi >/dev/null 2>&1; then
-    nvidia-smi
+    # NVML の情報取得に失敗しても、実際の CUDA 利用可否は PyTorch で確認する。
+    nvidia-smi || echo "Warning: nvidia-smi failed; checking CUDA with PyTorch." >&2
 fi
 
 # CUDA を明示し、GPU を利用できなければ学習を中止する。
