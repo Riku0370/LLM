@@ -22,6 +22,19 @@ from evaluation import (
 from transformer import transformer
 
 
+def select_device(name):
+    available = {
+        "cuda": torch.cuda.is_available(),
+        "mps": torch.backends.mps.is_available(),
+        "cpu": True,
+    }
+    if name == "auto":
+        name = next(device for device, enabled in available.items() if enabled)
+    if name not in available or not available[name]:
+        raise RuntimeError(f"Requested device is not available: {name}")
+    return torch.device(name)
+
+
 def make_optimizer(model, learning_rate):
     parameter_groups = [
         {"params": model.embedding.parameters(), "lr": settings.EMBEDDING_LR},
@@ -48,7 +61,10 @@ def train(config, args):
         raise FileExistsError(f"Checkpoint already exists: {args.checkpoint}")
 
     torch.manual_seed(settings.MODEL_SEED)
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    device = select_device(args.device)
+    if device.type == "cuda":
+        gpu = torch.cuda.get_device_properties(device)
+        print(f"GPU: {gpu.name}, VRAM: {gpu.total_memory / 1024**3:.1f} GiB", flush=True)
     training_data = make_training_dataset(args.seq_length)
     loader = DataLoader(training_data, batch_size=args.batch_size, shuffle=True)
     val_data = make_training_dataset(args.seq_length, settings.VAL_DATA)
@@ -102,6 +118,7 @@ def main():
     parser.add_argument("--max-steps", type=int, default=settings.MAX_STEPS)
     parser.add_argument("--learning-rate", type=float, default=settings.LEARNING_RATE)
     parser.add_argument("--checkpoint", type=Path, default=settings.MODEL_PATH)
+    parser.add_argument("--device", choices=["auto", "cuda", "mps", "cpu"], default=settings.DEVICE)
     train(settings.GPTConfig(), parser.parse_args())
 
 

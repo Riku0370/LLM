@@ -10,6 +10,7 @@ EPOCHS = 1
 MAX_STEPS = None  # None の場合は EPOCHS で指定した回数まで学習する
 LEARNING_RATE = 3e-4
 MODEL_SEED = 42
+DEVICE = "auto"  # auto / cuda / mps / cpu
 LOG_INTERVAL = 10  # loss を表示するステップ間隔（1以上）
 VAL_INTERVAL = 10  # val を評価するステップ間隔（1以上）
 
