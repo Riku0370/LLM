@@ -62,10 +62,10 @@ def create_metrics_files(directory, checkpoint_path):
     return train_file, val_file
 
 
-def save_step_record(path, step, loss, accuracy):
+def save_step_record(path, step, epoch, loss, accuracy):
     ppl = calculate_perplexity(loss)
     with path.open("a", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         if file.tell() == 0:
-            writer.writerow(["step", "loss", "ppl", "accuracy"])
-        writer.writerow([step, loss, ppl, accuracy])
+            writer.writerow(["step", "epoch", "loss", "ppl", "accuracy"])
+        writer.writerow([step, epoch, loss, ppl, accuracy])

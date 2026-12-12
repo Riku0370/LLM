@@ -96,12 +96,12 @@ def train(config, args):
             loss.backward()
             optimizer.step()
 
-            save_step_record(train_metrics_file, steps, loss_value, train_accuracy)
+            save_step_record(train_metrics_file, steps, epoch, loss_value, train_accuracy)
             if steps == 1 or steps % settings.LOG_INTERVAL == 0:
                 print(f"epoch {epoch}, step {steps}, loss: {loss_value:.4f}", flush=True)
             if steps == 1 or steps % settings.VAL_INTERVAL == 0 or steps == max_steps:
                 val_loss, val_accuracy = evaluate_metrics(model, val_loader, criterion, device)
-                save_step_record(val_metrics_file, steps, val_loss, val_accuracy)
+                save_step_record(val_metrics_file, steps, epoch, val_loss, val_accuracy)
                 print(f"step {steps}, val loss: {val_loss:.4f}", flush=True)
         if steps == max_steps:
             break

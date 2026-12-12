@@ -6,7 +6,7 @@ from pathlib import Path
 # 学習設定
 SEQ_LENGTH = 32
 BATCH_SIZE = 4
-EPOCHS = 1
+EPOCHS = 50
 MAX_STEPS = None  # None の場合は EPOCHS で指定した回数まで学習する
 LEARNING_RATE = 3e-4
 MODEL_SEED = 42
