@@ -10,7 +10,10 @@ from config import GPTConfig
 from transformer import transformer
 
 
-def save_model(model, config, path, steps, loss, seq_length=None, metrics_file=None, val_metrics_file=None):
+def save_model(
+    model, config, path, steps, loss, seq_length=None, metrics_file=None,
+    val_metrics_file=None, val_position_metrics_file=None, epoch=None,
+):
     path.parent.mkdir(parents=True, exist_ok=True)
     state_dict = {
         name: tensor.detach().cpu() for name, tensor in model.state_dict().items()
@@ -30,6 +33,10 @@ def save_model(model, config, path, steps, loss, seq_length=None, metrics_file=N
         checkpoint["metrics_file"] = metrics_file.name
     if val_metrics_file is not None:
         checkpoint["val_metrics_file"] = val_metrics_file.name
+    if val_position_metrics_file is not None:
+        checkpoint["val_position_metrics_file"] = val_position_metrics_file.name
+    if epoch is not None:
+        checkpoint["epoch"] = epoch
     with tempfile.TemporaryDirectory(dir=path.parent) as temporary_dir:
         temporary_path = Path(temporary_dir) / path.name
         torch.save(checkpoint, temporary_path)
@@ -37,7 +44,7 @@ def save_model(model, config, path, steps, loss, seq_length=None, metrics_file=N
         os.link(temporary_path, path)
 
 
-def load_model(path):
+def load_model(path, *, return_metadata=False):
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     config_values = dict(checkpoint["config"])
     # 旧モデルは入力と出力の重みを別々に学習していた。
@@ -45,4 +52,7 @@ def load_model(path):
     config = GPTConfig(**config_values)
     model = transformer(config)
     model.load_state_dict(checkpoint["model_state_dict"])
+    if return_metadata:
+        metadata = {key: value for key, value in checkpoint.items() if key != "model_state_dict"}
+        return model, metadata
     return model

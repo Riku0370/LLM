@@ -17,6 +17,7 @@ from evaluation import (
     calculate_loss,
     create_metrics_files,
     evaluate_metrics,
+    save_position_records,
     save_step_record,
 )
 from transformer import transformer
@@ -61,6 +62,8 @@ def train(config, args):
         raise ValueError("Batch size, epochs and max steps must be positive")
     if settings.VAL_INTERVAL < 1:
         raise ValueError("VAL_INTERVAL must be positive")
+    if settings.POSITION_BIN_SIZE < 1:
+        raise ValueError("POSITION_BIN_SIZE must be positive")
     if args.checkpoint.exists():
         raise FileExistsError(f"Checkpoint already exists: {args.checkpoint}")
 
@@ -77,11 +80,14 @@ def train(config, args):
     model = transformer(config).to(device).train()
     criterion = nn.CrossEntropyLoss()
     optimizer = make_optimizer(model, args.learning_rate)
-    train_metrics_file, val_metrics_file = create_metrics_files(settings.METRICS_DIR, args.checkpoint)
+    train_metrics_file, val_metrics_file, val_position_file = create_metrics_files(
+        settings.METRICS_DIR, args.checkpoint
+    )
 
     print(f"device: {device}, training sequences: {len(training_data)}, validation sequences: {len(val_data)}", flush=True)
     print(f"Train metrics: {train_metrics_file}", flush=True)
     print(f"Val metrics: {val_metrics_file}", flush=True)
+    print(f"Val position metrics: {val_position_file}", flush=True)
     total_steps = len(loader) * args.epochs
     max_steps = min(args.max_steps or total_steps, total_steps)
     steps = 0
@@ -104,13 +110,19 @@ def train(config, args):
             if steps == 1 or steps % settings.LOG_INTERVAL == 0:
                 print(f"epoch {epoch}, step {steps}, loss: {loss_value:.4f}", flush=True)
             if steps == 1 or steps % settings.VAL_INTERVAL == 0 or steps == max_steps:
-                val_loss, val_accuracy = evaluate_metrics(model, val_loader, criterion, device)
-                save_step_record(val_metrics_file, steps, epoch, val_loss, val_accuracy)
-                print(f"step {steps}, val loss: {val_loss:.4f}", flush=True)
+                val_loss, val_accuracy, val_top5_accuracy, position_metrics = evaluate_metrics(
+                    model, val_loader, device, settings.POSITION_BIN_SIZE
+                )
+                save_step_record(val_metrics_file, steps, epoch, val_loss, val_accuracy, val_top5_accuracy)
+                save_position_records(val_position_file, steps, epoch, position_metrics)
+                print(f"step {steps}, val loss: {val_loss:.4f}, top5 accuracy: {val_top5_accuracy:.4f}", flush=True)
         if steps == max_steps:
             break
 
-    save_model(model, config, args.checkpoint, steps, loss_value, args.seq_length, train_metrics_file, val_metrics_file)
+    save_model(
+        model, config, args.checkpoint, steps, loss_value, args.seq_length,
+        train_metrics_file, val_metrics_file, val_position_file, epoch=epoch,
+    )
     print(f"Saved {args.checkpoint} after {steps} steps, loss: {loss_value:.4f}", flush=True)
 
 

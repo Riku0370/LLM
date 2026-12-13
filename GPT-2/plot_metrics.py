@@ -3,14 +3,14 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 
-model_name = "model_v2_1797081270535499791"
+model_name = "model_v3_1797140860329337055"
 result_dir = Path(__file__).resolve().parent / "results" / model_name
 result_dir.mkdir(parents=True, exist_ok=True)
 
 
 train = pd.read_csv(f"metrics/{model_name}_train.csv")
 val = pd.read_csv(f"metrics/{model_name}_val.csv")
-train_loss = train["loss"].rolling(window=500, min_periods=1).mean()
+train_loss = train["loss"].rolling(window=60, min_periods=1).mean()
 
 plt.plot(train["step"], train_loss, label="Train")
 plt.plot(val["step"], val["loss"], label="Validation")

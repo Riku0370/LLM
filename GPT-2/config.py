@@ -11,8 +11,9 @@ MAX_STEPS = None  # None の場合は EPOCHS で指定した回数まで学習�
 LEARNING_RATE = 3e-4
 MODEL_SEED = 42
 DEVICE = "auto"  # auto / cuda / mps / cpu
-LOG_INTERVAL = 5000  # loss を表示するステップ間隔（1以上）
-VAL_INTERVAL = 50  # val を評価するステップ間隔（1以上）
+LOG_INTERVAL = 50000  # loss を表示するステップ間隔（1以上）
+VAL_INTERVAL = 500  # val を評価するステップ間隔（1以上）
+POSITION_BIN_SIZE = 16  # 位置別評価を何トークンずつ集計するか
 
 # 部品ごとの学習率（None の場合は LEARNING_RATE を使う）
 EMBEDDING_LR = None
