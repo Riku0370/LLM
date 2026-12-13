@@ -4,8 +4,8 @@ from pathlib import Path
 
 
 # 学習設定
-SEQ_LENGTH = 1024
-BATCH_SIZE = 16
+SEQ_LENGTH = 124
+BATCH_SIZE = 8
 EPOCHS = 30
 MAX_STEPS = None  # None の場合は EPOCHS で指定した回数まで学習する
 LEARNING_RATE = 3e-4
