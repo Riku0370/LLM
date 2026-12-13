@@ -18,6 +18,10 @@ class GPT(nn.Module):
             config.d_model
         )
 
+        nn.init.normal_(self.token_embedding.weight, mean=0.0, std=0.02)
+        nn.init.normal_(self.position_embedding.weight, mean=0.0, std=0.01)
+        self.dropout = nn.Dropout(config.dropout)
+
     def forward(self, x):
         batch_size, seq_length = x.size()
 
@@ -27,5 +31,6 @@ class GPT(nn.Module):
         position_embeddings = self.position_embedding(position_ids)
 
         embeddings = token_embeddings + position_embeddings
+        embeddings = self.dropout(embeddings)
 
         return embeddings

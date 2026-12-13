@@ -12,11 +12,15 @@ from transformer import transformer
 
 def save_model(model, config, path, steps, loss, seq_length=None, metrics_file=None, val_metrics_file=None):
     path.parent.mkdir(parents=True, exist_ok=True)
+    state_dict = {
+        name: tensor.detach().cpu() for name, tensor in model.state_dict().items()
+    }
+    if config.tie_weights:
+        # 共有重みは保存時も同じテンソルを参照する。
+        state_dict["output_layer.weight"] = state_dict["embedding.token_embedding.weight"]
     checkpoint = {
         "config": vars(config),
-        "model_state_dict": {
-            name: tensor.detach().cpu() for name, tensor in model.state_dict().items()
-        },
+        "model_state_dict": state_dict,
         "steps": steps,
         "loss": loss,
     }
@@ -35,7 +39,10 @@ def save_model(model, config, path, steps, loss, seq_length=None, metrics_file=N
 
 def load_model(path):
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    config = GPTConfig(**checkpoint["config"])
+    config_values = dict(checkpoint["config"])
+    # 旧モデルは入力と出力の重みを別々に学習していた。
+    config_values.setdefault("tie_weights", False)
+    config = GPTConfig(**config_values)
     model = transformer(config)
     model.load_state_dict(checkpoint["model_state_dict"])
     return model

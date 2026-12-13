@@ -40,8 +40,12 @@ def make_optimizer(model, learning_rate):
         {"params": model.embedding.parameters(), "lr": settings.EMBEDDING_LR},
         {"params": model.blocks.parameters(), "lr": settings.BLOCKS_LR},
         {"params": model.ln_3.parameters(), "lr": settings.FINAL_LN_LR},
-        {"params": model.output_layer.parameters(), "lr": settings.OUTPUT_LR},
     ]
+    # 共有した重みは embedding 側だけで登録する。
+    if model.output_layer.weight is not model.embedding.token_embedding.weight:
+        parameter_groups.append(
+            {"params": model.output_layer.parameters(), "lr": settings.OUTPUT_LR}
+        )
     for group in parameter_groups:
         if group["lr"] is None:
             group["lr"] = learning_rate

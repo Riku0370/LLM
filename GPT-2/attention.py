@@ -19,6 +19,8 @@ class CausalSelfAttention(nn.Module):
             bias=config.qkv_bias,
         )
         self.out_proj = nn.Linear(config.d_model, config.d_model)
+        self.attn_dropout = nn.Dropout(config.dropout)
+        self.resid_dropout = nn.Dropout(config.dropout)
 
     def forward(self, x):
         batch_size, seq_length, d_model = x.shape
@@ -37,8 +39,9 @@ class CausalSelfAttention(nn.Module):
 
         scores = scores.masked_fill(future_mask, float("-inf"))
         weights = torch.softmax(scores, dim=-1)
+        weights = self.attn_dropout(weights)
         heads = weights @ v
 
         # Group the heads by token before merging them into d_model features.
         combined_heads = heads.transpose(1, 2).reshape(batch_size, seq_length, d_model)
-        return self.out_proj(combined_heads)
+        return self.resid_dropout(self.out_proj(combined_heads))
