@@ -6,7 +6,7 @@ from pathlib import Path
 # 学習設定
 SEQ_LENGTH = 124
 BATCH_SIZE = 8
-EPOCHS = 30
+EPOCHS = 10
 MAX_STEPS = None  # None の場合は EPOCHS で指定した回数まで学習する
 LEARNING_RATE = 3e-4
 MODEL_SEED = 42
@@ -26,9 +26,9 @@ MODEL_NAME = "model_v3.pt"
 
 # データセット設定
 DATASET_NAME = "roneneldan/TinyStories"
-TRAIN_SIZE = 5000
-VAL_SIZE = 1000
-TEST_SIZE = 1000
+TRAIN_SIZE = 50000
+VAL_SIZE = 10000
+TEST_SIZE = 10000
 SPLIT_SEED = 42
 
 PROJECT_DIR = Path(__file__).resolve().parent

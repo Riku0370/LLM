@@ -5,15 +5,39 @@ from datasets import Dataset, load_dataset
 from config import DATASET_NAME, DATA_DIR, TRAIN_SIZE, VAL_SIZE, TEST_SIZE, SPLIT_SEED
 
 
+def collect_unique_stories(rows, count, seen, split_name):
+    selected = []
+    skipped = 0
+    for row in rows:
+        text = row["text"]
+        if text in seen:
+            skipped += 1
+            continue
+
+        seen.add(text)
+        selected.append(row)
+        if len(selected) == count:
+            break
+
+    if len(selected) != count:
+        raise ValueError(f"{split_name}: only {len(selected)} unique stories available; requested {count}")
+
+    print(f"{split_name}: selected {len(selected)} unique stories, skipped {skipped} duplicates")
+    return Dataset.from_list(selected)
+
+
 def prepare_dataset():
+    if min(TRAIN_SIZE, VAL_SIZE, TEST_SIZE) < 1:
+        raise ValueError("Dataset sizes must be positive")
+
     source = load_dataset(DATASET_NAME, streaming=True)
 
-    train_data = Dataset.from_list(list(source["train"].take(TRAIN_SIZE)))
-    evaluation_data = Dataset.from_list(
-        list(source["validation"].take(VAL_SIZE + TEST_SIZE))
+    # 評価データを先に確保し、同じ文章が学習データに混入しないようにする。
+    seen = set()
+    evaluation_data = collect_unique_stories(
+        source["validation"], VAL_SIZE + TEST_SIZE, seen, "evaluation"
     )
-    if len(train_data) != TRAIN_SIZE or len(evaluation_data) != VAL_SIZE + TEST_SIZE:
-        raise ValueError("TinyStories did not provide the requested number of stories")
+    train_data = collect_unique_stories(source["train"], TRAIN_SIZE, seen, "train")
 
     evaluation_split = evaluation_data.train_test_split(
         test_size=TEST_SIZE, seed=SPLIT_SEED

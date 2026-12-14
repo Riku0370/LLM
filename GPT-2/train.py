@@ -66,6 +66,11 @@ def train(config, args):
         raise ValueError("POSITION_BIN_SIZE must be positive")
     if args.checkpoint.exists():
         raise FileExistsError(f"Checkpoint already exists: {args.checkpoint}")
+    best_checkpoint = args.checkpoint.with_name(
+        f"{args.checkpoint.stem}_best{args.checkpoint.suffix}"
+    )
+    if best_checkpoint.exists():
+        raise FileExistsError(f"Best checkpoint already exists: {best_checkpoint}")
 
     torch.manual_seed(settings.MODEL_SEED)
     device = select_device(args.device)
@@ -88,9 +93,13 @@ def train(config, args):
     print(f"Train metrics: {train_metrics_file}", flush=True)
     print(f"Val metrics: {val_metrics_file}", flush=True)
     print(f"Val position metrics: {val_position_file}", flush=True)
+    print(f"Best checkpoint: {best_checkpoint}", flush=True)
     total_steps = len(loader) * args.epochs
     max_steps = min(args.max_steps or total_steps, total_steps)
     steps = 0
+    best_val_loss = math.inf
+    best_step = None
+    best_epoch = None
     for epoch in range(1, args.epochs + 1):
         for x, y in islice(loader, max_steps - steps):
             x, y = x.to(device), y.to(device)
@@ -116,14 +125,37 @@ def train(config, args):
                 save_step_record(val_metrics_file, steps, epoch, val_loss, val_accuracy, val_top5_accuracy)
                 save_position_records(val_position_file, steps, epoch, position_metrics)
                 print(f"step {steps}, val loss: {val_loss:.4f}, top5 accuracy: {val_top5_accuracy:.4f}", flush=True)
+
+                # Validation Loss が改善した場合だけ、その時点のモデルを保存する。
+                if val_loss < best_val_loss:
+                    save_model(
+                        model, config, best_checkpoint, steps, loss_value, args.seq_length,
+                        train_metrics_file, val_metrics_file, val_position_file, epoch=epoch,
+                        val_loss=val_loss, val_accuracy=val_accuracy,
+                        val_top5_accuracy=val_top5_accuracy,
+                        replace_existing=best_step is not None,
+                    )
+                    best_val_loss = val_loss
+                    best_step = steps
+                    best_epoch = epoch
+                    print(
+                        f"Saved best checkpoint: epoch {epoch}, step {steps}, val loss: {val_loss:.4f}",
+                        flush=True,
+                    )
         if steps == max_steps:
             break
 
     save_model(
         model, config, args.checkpoint, steps, loss_value, args.seq_length,
         train_metrics_file, val_metrics_file, val_position_file, epoch=epoch,
+        val_loss=val_loss, val_accuracy=val_accuracy,
+        val_top5_accuracy=val_top5_accuracy,
     )
     print(f"Saved {args.checkpoint} after {steps} steps, loss: {loss_value:.4f}", flush=True)
+    print(
+        f"Best validation: epoch {best_epoch}, step {best_step}, loss: {best_val_loss:.4f}",
+        flush=True,
+    )
 
 
 def main():

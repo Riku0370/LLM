@@ -13,6 +13,8 @@ from transformer import transformer
 def save_model(
     model, config, path, steps, loss, seq_length=None, metrics_file=None,
     val_metrics_file=None, val_position_metrics_file=None, epoch=None,
+    *, val_loss=None, val_accuracy=None, val_top5_accuracy=None,
+    replace_existing=False,
 ):
     path.parent.mkdir(parents=True, exist_ok=True)
     state_dict = {
@@ -37,11 +39,21 @@ def save_model(
         checkpoint["val_position_metrics_file"] = val_position_metrics_file.name
     if epoch is not None:
         checkpoint["epoch"] = epoch
+    if val_loss is not None:
+        checkpoint["val_loss"] = val_loss
+    if val_accuracy is not None:
+        checkpoint["val_accuracy"] = val_accuracy
+    if val_top5_accuracy is not None:
+        checkpoint["val_top5_accuracy"] = val_top5_accuracy
     with tempfile.TemporaryDirectory(dir=path.parent) as temporary_dir:
         temporary_path = Path(temporary_dir) / path.name
         torch.save(checkpoint, temporary_path)
         temporary_path.chmod(0o600)
-        os.link(temporary_path, path)
+        if replace_existing:
+            # 書き込み完了後に置換し、途中で停止しても前の最良モデルを残す。
+            os.replace(temporary_path, path)
+        else:
+            os.link(temporary_path, path)
 
 
 def load_model(path, *, return_metadata=False):
