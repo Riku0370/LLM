@@ -113,9 +113,21 @@ def train(config, args):
                 raise RuntimeError(f"Non-finite loss at step {steps}")
             train_accuracy = calculate_accuracy(logits, y)
             loss.backward()
-            optimizer.step()
+            grad_norm = torch.nn.utils.get_total_norm(
+                [p.grad for p in model.parameters()
+                if p.grad is not None]
+            )
 
-            save_step_record(train_metrics_file, steps, epoch, loss_value, train_accuracy)
+            weight = model.blocks[0].attention.out_proj.weight
+            weight_before = weight.detach().clone()
+
+            optimizer.step()
+            weight_after = weight.detach()
+            update_ratio = (
+                (weight_after - weight_before).norm()
+                / weight_before.norm().clamp_min(1e-12)
+            )
+            save_step_record(train_metrics_file, steps, epoch, loss_value, train_accuracy, grad_norm=grad_norm.item(), update_ratio=update_ratio.item())
             if steps == 1 or steps % settings.LOG_INTERVAL == 0:
                 print(f"epoch {epoch}, step {steps}, loss: {loss_value:.4f}", flush=True)
             if steps == 1 or steps % settings.VAL_INTERVAL == 0 or steps == max_steps:

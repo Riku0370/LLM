@@ -9,6 +9,7 @@ __pycache__/
 !**/data/**/
 !**/data/**/*.json
 
+GPT-2/results/
 # Model weights and exported models
 *.pt
 *.pth

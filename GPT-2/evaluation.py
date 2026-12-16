@@ -107,13 +107,19 @@ def create_metrics_files(directory, checkpoint_path):
     return files
 
 
-def save_step_record(path, step, epoch, loss, accuracy, top5_accuracy=None):
+def save_step_record(path, step, epoch, loss, accuracy, top5_accuracy=None, grad_norm=None, update_ratio=None):
     ppl = calculate_perplexity(loss)
     header = ["step", "epoch", "loss", "ppl", "accuracy"]
     row = [step, epoch, loss, ppl, accuracy]
     if top5_accuracy is not None:
         header.append("top5_accuracy")
         row.append(top5_accuracy)
+    if grad_norm is not None:
+        header.append("grad_norm")
+        row.append(grad_norm)
+    if update_ratio is not None:
+        header.append("update_ratio")
+        row.append(update_ratio)
     with path.open("a", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         if file.tell() == 0:

@@ -3,14 +3,23 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 
-model_name = "model_v3_1797140860329337055"
-result_dir = Path(__file__).resolve().parent / "results" / model_name
+model_name = "model_v3_50k"
+project_dir = Path(__file__).resolve().parent
+metrics_dir = project_dir / "metrics"
+result_dir = project_dir / "results" / model_name
 result_dir.mkdir(parents=True, exist_ok=True)
 
 
-train = pd.read_csv(f"metrics/{model_name}_train.csv")
-val = pd.read_csv(f"metrics/{model_name}_val.csv")
+train = pd.read_csv(metrics_dir / f"{model_name}_train.csv")
+val = pd.read_csv(metrics_dir / f"{model_name}_val.csv")
 train_loss = train["loss"].rolling(window=60, min_periods=1).mean()
+
+position = pd.read_csv(metrics_dir / f"{model_name}_val_positions.csv")
+
+# 最終ValidationのPosition別データを取り出す。
+last_step = position["step"].max()
+latest = position[position["step"] == last_step].sort_values("position_start")
+print(latest)
 
 plt.plot(train["step"], train_loss, label="Train")
 plt.plot(val["step"], val["loss"], label="Validation")
@@ -47,3 +56,59 @@ plt.ylabel("Accuracy")
 plt.title("Train vs Validation Accuracy")
 plt.legend()
 plt.savefig(result_dir / "accuracy.png", dpi=150)
+
+plt.figure()
+
+plt.plot(val["step"], val["accuracy"], label="Top-1")
+plt.plot(val["step"], val["top5_accuracy"], label="Top-5")
+
+plt.xlabel("Step")
+plt.ylabel("Accuracy")
+plt.title("Top-1 vs Top-5 Accuracy")
+plt.legend()
+plt.savefig(result_dir / "top5_accuracy.png", dpi=150)
+
+
+# Position別グラフの横軸を作る（1-16、17-32、...）。
+labels = (
+    latest["position_start"].astype(str)
+    + "-"
+    + latest["position_end"].astype(str)
+)
+x = np.arange(len(latest))
+
+# Position別 Top-1 / Top-5 Accuracy
+plt.figure(figsize=(8, 5))
+plt.bar(x - 0.2, latest["accuracy"], width=0.4, label="Top-1")
+plt.bar(x + 0.2, latest["top5_accuracy"], width=0.4, label="Top-5")
+plt.xticks(x, labels, rotation=30)
+plt.xlabel("Position")
+plt.ylabel("Accuracy")
+plt.ylim(0, 1)
+plt.title(f"Accuracy by Position (step {last_step})")
+plt.legend()
+plt.tight_layout()
+plt.savefig(result_dir / "position_accuracy.png", dpi=150)
+
+# Position別 Loss
+plt.figure(figsize=(8, 5))
+plt.plot(x, latest["loss"], marker="o")
+plt.xticks(x, labels, rotation=30)
+plt.xlabel("Position")
+plt.ylabel("Loss")
+plt.title(f"Loss by Position (step {last_step})")
+plt.tight_layout()
+plt.savefig(result_dir / "position_loss.png", dpi=150)
+
+# Position別 PPL
+plt.figure(figsize=(8, 5))
+plt.plot(x, latest["ppl"], marker="o")
+plt.xticks(x, labels, rotation=30)
+plt.xlabel("Position")
+plt.ylabel("Perplexity")
+plt.title(f"PPL by Position (step {last_step})")
+plt.tight_layout()
+plt.savefig(result_dir / "position_ppl.png", dpi=150)
+
+# 全ての画像を保存してから、画面に表示する。
+plt.show()
