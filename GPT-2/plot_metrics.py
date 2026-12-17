@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 
-model_name = "model_v3_50k"
+model_name = "model_v3_50k_update_test"
 project_dir = Path(__file__).resolve().parent
 metrics_dir = project_dir / "metrics"
 result_dir = project_dir / "results" / model_name
@@ -109,6 +109,69 @@ plt.ylabel("Perplexity")
 plt.title(f"PPL by Position (step {last_step})")
 plt.tight_layout()
 plt.savefig(result_dir / "position_ppl.png", dpi=150)
+
+train_grad_norm = train["grad_norm"].rolling(
+    window=500, min_periods=1
+).median()
+
+train_grad_norm = train["grad_norm"].rolling(
+    window=500, min_periods=1
+).mean()
+
+plt.figure(figsize=(10, 5))
+
+plt.scatter(
+    train["step"],
+    train["grad_norm"],
+    s=2,
+    alpha=0.2,
+    label="Raw"
+)
+
+plt.plot(
+    train["step"],
+    train_grad_norm,
+    color="red",
+    label="Moving Average"
+)
+
+plt.xlabel("Step")
+plt.ylabel("Gradient Norm")
+plt.yscale("log")
+plt.title("Train Gradient Norm")
+plt.legend()
+plt.savefig(result_dir / "grad_norm.png", dpi=150)
+
+# 最初のTransformer BlockのAttention出力層の更新割合
+train_update_ratio = train["update_ratio"].rolling(
+    window=500, min_periods=1
+).mean()
+
+plt.figure(figsize=(10, 5))
+
+plt.scatter(
+    train["step"],
+    train["update_ratio"],
+    s=2,
+    alpha=0.2,
+    label="Raw"
+)
+
+plt.plot(
+    train["step"],
+    train_update_ratio,
+    color="red",
+    label="Moving Average (500 steps)"
+)
+
+plt.xlabel("Step")
+plt.ylabel("Update Ratio")
+if train["update_ratio"].min() > 0:
+    plt.yscale("log")
+plt.title("Train Update Ratio (Block 0 - Attention Output)")
+plt.legend()
+plt.tight_layout()
+plt.savefig(result_dir / "update_ratio.png", dpi=150)
 
 # 全ての画像を保存してから、画面に表示する。
 plt.show()
