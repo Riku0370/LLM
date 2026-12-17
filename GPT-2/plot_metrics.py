@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 
-model_name = "model_v3_50k_update_test"
+model_name = "model_v3_50k_lr1e-4"
 project_dir = Path(__file__).resolve().parent
 metrics_dir = project_dir / "metrics"
 result_dir = project_dir / "results" / model_name
@@ -172,6 +172,61 @@ plt.title("Train Update Ratio (Block 0 - Attention Output)")
 plt.legend()
 plt.tight_layout()
 plt.savefig(result_dir / "update_ratio.png", dpi=150)
+
+
+def plot_layer_updates(train, result_dir):
+    """全体の更新率と、層ごとの更新率を同じ Step 軸で表示する。"""
+    from matplotlib.colors import AsinhNorm
+
+    # CSV は比率、図は %。旧形式の update_ratio は比較用なのでここでは除く。
+    ratios = train.set_index("step").filter(regex=r"^update_ratio\.").mul(100)
+    ratios.columns = ratios.columns.str.replace("update_ratio.", "", regex=False)
+    overall = ratios.pop("all")
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.scatter(overall.index, overall, s=3, alpha=0.25, label="Raw")
+    ax.plot(overall.rolling(500, min_periods=1).mean(), color="teal",
+            label="Moving average (500 steps)")
+    ax.set(xlabel="Step", ylabel="Update ratio (%)", title="All parameters")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(result_dir / "update_ratio_all.png", dpi=150)
+
+    # 序盤は毎 Step、全期間は最大 500 区間にまとめて中央値を表示。
+    width = max(1, int(np.ceil(ratios.index.max() / 500)))
+    grouped = ratios.groupby((ratios.index - 1) // width).median()
+    grouped = grouped.reindex(range(int(grouped.index.max()) + 1))
+    early = ratios.reindex(range(1, min(200, ratios.index.max()) + 1))
+    # 小さな変化も読めるように、大きな値ほど色の変化を緩やかにする。
+    # 左右で同じ色には同じ更新率を割り当てる。
+    scale = max(float(np.nanmedian(ratios.values)), 1e-12)
+    norm = AsinhNorm(linear_width=scale, vmin=0, vmax=max(ratios.max().max(), scale))
+    height = max(6, 0.21 * len(ratios.columns) + 2)
+    fig, axes = plt.subplots(1, 2, figsize=(15, height), sharey=True,
+                             width_ratios=[1, 2], layout="constrained")
+    full_title = "Full run | raw" if width == 1 else f"Full run | median per {width} steps"
+    for ax, data, title, bin_width, last in [
+        (axes[0], early, f"First {len(early)} steps | raw", 1, early.index.max()),
+        (axes[1], grouped, full_title, width, ratios.index.max()),
+    ]:
+        # 最後の区間だけ短い場合も、実際の Step に合わせる。
+        edges = np.append(np.arange(0, last, bin_width), last) + 0.5
+        heatmap = ax.pcolormesh(edges, np.arange(len(data.columns) + 1) - 0.5,
+                                data.T, norm=norm, cmap="viridis")
+        ax.set(xlabel="Step", title=title)
+    axes[0].invert_yaxis()
+    axes[0].set_yticks(range(len(ratios.columns)), ratios.columns, fontsize=9)
+    for label in axes[0].get_yticklabels():
+        if label.get_text().count(".") == 1 and label.get_text().startswith("blocks."):
+            label.set_weight("bold")
+    fig.colorbar(heatmap, ax=axes, label="Update ratio (%)", shrink=0.55)
+    fig.suptitle("Update ratio by layer   |   Bold rows show block totals")
+    fig.savefig(result_dir / "update_ratio_layers.png", dpi=150)
+
+
+# 旧実験には全層の記録がないため、以前のグラフだけを作成する。
+if "update_ratio.all" in train:
+    plot_layer_updates(train, result_dir)
 
 # 全ての画像を保存してから、画面に表示する。
 plt.show()

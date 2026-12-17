@@ -21,6 +21,7 @@ from evaluation import (
     save_step_record,
 )
 from transformer import transformer
+from update_metrics import calculate_update_ratios, snapshot_parameters
 
 
 def select_device(name):
@@ -118,16 +119,13 @@ def train(config, args):
                 if p.grad is not None]
             )
 
-            weight = model.blocks[0].attention.out_proj.weight
-            weight_before = weight.detach().clone()
-
+            before = snapshot_parameters(model)
             optimizer.step()
-            weight_after = weight.detach()
-            update_ratio = (
-                (weight_after - weight_before).norm()
-                / weight_before.norm().clamp_min(1e-12)
+            update_ratios = calculate_update_ratios(model, before)
+            save_step_record(
+                train_metrics_file, steps, epoch, loss_value, train_accuracy,
+                grad_norm=grad_norm.item(), update_ratios=update_ratios,
             )
-            save_step_record(train_metrics_file, steps, epoch, loss_value, train_accuracy, grad_norm=grad_norm.item(), update_ratio=update_ratio.item())
             if steps == 1 or steps % settings.LOG_INTERVAL == 0:
                 print(f"epoch {epoch}, step {steps}, loss: {loss_value:.4f}", flush=True)
             if steps == 1 or steps % settings.VAL_INTERVAL == 0 or steps == max_steps:
